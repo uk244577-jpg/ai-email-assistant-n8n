@@ -1,0 +1,396 @@
+{
+  "name": "AI_Email_Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "claude-haiku-4-5-20251001",
+          "mode": "list",
+          "cachedResultName": "claude-haiku-4-5-20251001"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "You will act as my email assistant .your job is to read incoming emails and  decide wheter they need a reply or not .if reply needed you will draft polite message",
+              "role": "assistant"
+            },
+            {
+              "content": "=Your Tasks:\n1. Summarize the email given below in one line.\n2. Tell me if a reply is needed (Yes/No). Must include this in below json format\n3. If yes, suggest a short and polite reply I can send.\n\nStrictly respond in the following JSON format:\n{\n  \"summary\": \"One sentence summary of the email\",\n  \"reply_needed\": \"Yes or No\",\n  \"suggested_reply\": \"Only if reply_needed is Yes, else leave as empty string\"\n}\n\nIMPORTANT RULES:\n- Return ONLY the raw JSON object. No markdown, no code fences, no backticks.\n- The suggested_reply must be plain text only.\n- Do NOT use any HTML tags like <p>, <br>, <html>, <body>.\n- Write the suggested_reply as a normal human would type an email reply.\n\nHere is the email body received:\n************\n{{ $json.snippet }}\n************"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        448,
+        -80
+      ],
+      "id": "8a2b953e-0844-4aa3-b2fd-68b6c9368f29",
+      "name": "Message a model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "p6jlpDr1jjR3rp1B",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.content[0].text;\n\nconst cleaned = rawText\n  .replace(/^```json\\s*/i, '')\n  .replace(/^```\\s*/i, '')\n  .replace(/```\\s*$/i, '')\n  .trim();\n\ntry {\n  const parsed = JSON.parse(cleaned);\n  return [{ json: parsed }];\n} catch (e) {\n  return [{ json: { summary: \"Parse error\", reply_needed: \"No\", suggested_reply: \"\" } }];\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        -80
+      ],
+      "id": "2d1cb149-96df-4cf4-b7c4-1d60a28b8f80",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "56b695ae-0ead-4193-8d6a-c1b98a1788b1",
+              "leftValue": "={{ $json.reply_needed }}",
+              "rightValue": "Yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1024,
+        -80
+      ],
+      "id": "ef511dfa-f06d-48e7-9825-f891392725e3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "user": {
+          "__rl": true,
+          "value": "U0B8MB3UY4S",
+          "mode": "list",
+          "cachedResultName": "uk244577"
+        },
+        "message": "=New email received \nSummary: {{ $('Code in JavaScript').item.json.summary}}\nSuggested Reply:{{$('Code in JavaScript').item.json.suggested_reply }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        1472,
+        -80
+      ],
+      "id": "e008e271-288f-49ba-8634-ca4b2e512e12",
+      "name": "Send message and wait for response",
+      "webhookId": "82396d89-3251-4cf9-b259-60982cc75cb9",
+      "credentials": {
+        "slackApi": {
+          "id": "njF5IONqiLiwZJQu",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "4f25c843-e881-47d6-8ef3-19d98b207f0b",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1696,
+        -80
+      ],
+      "id": "42a19af1-9ac3-4c6d-9c0c-2d019814aa96",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "get",
+        "messageId": "={{ $('Create a draft').first.item.json.id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        -176
+      ],
+      "id": "d6a8708d-6e73-4fd9-93c6-f1a75686aa1d",
+      "name": "Get a draft",
+      "webhookId": "eda3822f-4331-4f66-bb76-a3263359c200",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dMbU0HWZabJ8Ovbi",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Re: {{ $('Gmail Trigger').item.json.Subject }}",
+        "message": "={{ $json.suggested_reply }}",
+        "options": {
+          "threadId": "={{ $('Gmail Trigger').item.json.threadId }}",
+          "sendTo": "={{ $('Gmail Trigger').item.json.From }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        -80
+      ],
+      "id": "6c6c4859-ee07-4292-9222-1a1c032ab663",
+      "name": "Create a draft",
+      "webhookId": "14ebf5b9-0d09-4d31-8437-32ce8d92b6a0",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dMbU0HWZabJ8Ovbi",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/send",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "id",
+              "value": "={{ $json.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2144,
+        -176
+      ],
+      "id": "c3b7d853-f27b-4f0c-8482-07d7d3496435",
+      "name": "HTTP Request",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dMbU0HWZabJ8Ovbi",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1920,
+        16
+      ],
+      "id": "078d9034-e40c-44bc-8e05-2316c5417b83",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        64
+      ],
+      "id": "5802db3a-4a1f-49c3-ba62-3be00541889b",
+      "name": "No Operation, do nothing1"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "maxResults": 1,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        192,
+        -96
+      ],
+      "id": "b8368515-a8ae-4eb8-94f9-eb548da1b4d6",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dMbU0HWZabJ8Ovbi",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Get a draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a draft": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a draft": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "56b59dd2-ebce-45ef-baf7-889127394878",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "121c54d20b80da4181941b845e0bc5b3acbc53c86e032d46ed3b1bedbd6f72e7"
+  },
+  "nodeGroups": [],
+  "id": "la4fanzuZ27F5iKs",
+  "tags": []
+}
